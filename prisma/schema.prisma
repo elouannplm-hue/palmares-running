@@ -1,0 +1,72 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Production PostgreSQL (Vercel + Neon / Supabase)
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Athlete {
+  id                     String    @id @default(cuid())
+  displayName            String
+  city                   String?
+  email                  String?   @unique
+  avatarUrl              String?
+  isDemo                 Boolean   @default(false)
+
+  // Connecteur Strava OAuth v3
+  stravaAthleteId        String?   @unique
+  stravaAccessToken      String?
+  stravaRefreshToken     String?
+  stravaTokenExpiresAt   DateTime?
+  stravaLastSyncAt       DateTime?
+
+  // Abonnement SaaS / Stripe
+  plan                   String    @default("FREE") // "FREE" | "PRO"
+  stripeCustomerId       String?   @unique
+  stripeSubscriptionId   String?   @unique
+  stripeCurrentPeriodEnd DateTime?
+
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  races                  Race[]
+}
+
+model Race {
+  id               String    @id @default(cuid())
+  athleteId        String
+  athlete          Athlete   @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+
+  name             String
+  city             String
+  country          String    @default("FR")
+  date             DateTime
+  category         String    // "5K" | "10K" | "HALF" | "MARATHON" | "TRAIL"
+  distanceKm       Float
+  timeSec          Int
+  elevationM       Int       @default(0)
+  avgHr            Int?
+  maxHr            Int?
+  rank             Int?
+  finishers        Int?
+  bib              String?
+  weather          String?
+  shoes            String?
+  notes            String?
+  negativeSplitSec Int       @default(0)
+  splitsJson       String?   // JSON array of sec/km splits
+
+  // Origine et conformité Strava (cache 7j / suppression à la déconnexion)
+  source           String    @default("MANUAL") // "STRAVA" | "MANUAL"
+  stravaActivityId String?   @unique
+  stravaCachedAt   DateTime?
+
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([athleteId, date])
+  @@index([athleteId, category])
+}
